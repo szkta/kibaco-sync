@@ -19,6 +19,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 PROFILE_DIR = DATA_DIR / "profile"          # 専用 Edge プロファイル
 STATE_FILE = DATA_DIR / "kibaco_cookies.json"
+ACCOUNT_FILE = DATA_DIR / "account.json"   # 自動再ログインで選ぶ大学アカウント
 CONFIG_FILE = DATA_DIR / "config.json"
 FILES_STATE = DATA_DIR / "files_state.json"
 TOKEN_FILE = DATA_DIR / "google_token.json"

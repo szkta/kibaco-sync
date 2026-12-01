@@ -166,9 +166,11 @@ def run_sync(cfg: dict, do_files: bool = True, do_cal: bool = True, notify_error
             notify("kibaco 同期", "再ログインが必要です。kibaco同期アプリを開いてログインしてください。")
         return 2
     except Exception as e:
-        log(f"エラー: {e!r}")
+        # Playwright のエラー文には Cookie などが含まれるので 1 行目だけ記録する
+        first = (str(e).splitlines() or [""])[0][:200]
+        log(f"エラー: {type(e).__name__}: {first}")
         if notify_errors:
-            notify("kibaco 同期", f"エラーが発生しました: {e}")
+            notify("kibaco 同期", f"エラーが発生しました: {first}")
         return 1
     finally:
         LOCK_FILE.unlink(missing_ok=True)
