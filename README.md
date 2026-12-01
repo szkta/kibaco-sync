@@ -65,6 +65,21 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 設定・ログイン情報・ログは `%LOCALAPPDATA%\kibaco-sync` に保存されます。
 アンインストールするときは、自動同期をオフにして保存してから、exe とこのフォルダを削除してください。
 
+## 配布版（パスワード付き）
+
+[Releases](https://github.com/szkta/kibaco-sync/releases) にビルド済みの `kibaco-sync-setup-<版>.exe` を置いています。
+AES-256 で暗号化した自己解凍ファイルで、**配布者から聞いたパスワード**を入力すると `kibaco-sync.exe` と「使い方.txt」が展開されます。
+この配布版を使う場合、上の「セットアップ」の 1・2 は不要です。
+
+配布者がリリースを作るとき:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\release.ps1 -Version v1.0.0
+```
+
+ビルド → パスワードの入力（7-Zip が 2 回尋ねる）→ GitHub Releases への公開までを行います。
+パスワードはファイルにも履歴にも残りません。7-Zip と GitHub CLI（`gh auth login` 済み）が必要です。
+
 ## 構成
 
 | ファイル | 役割 |
