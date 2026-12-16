@@ -49,7 +49,7 @@ jobs:
         run: |
           New-Item -ItemType Directory stage | Out-Null
           Copy-Item dist\kibaco-sync.exe stage\
-          Copy-Item .github\dist\使い方-Windows.txt stage\使い方.txt
+          Copy-Item .github\release-files\使い方-Windows.txt stage\使い方.txt
           $out = "kibaco-sync-setup-$env:VERSION-windows.exe"
           & 7z a -t7z -mx=9 -mhe=on "-p$env:DIST_PASSWORD" "-sfx7z.sfx" $out ".\stage\*" | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "暗号化に失敗しました" }
@@ -90,7 +90,7 @@ jobs:
         run: |
           mkdir stage
           cp -R dist/kibaco-sync.app stage/
-          cp .github/dist/使い方-Mac.txt stage/使い方.txt
+          cp .github/release-files/使い方-Mac.txt stage/使い方.txt
           ln -s /Applications stage/アプリケーション
           out="kibaco-sync-setup-${VERSION}-mac.dmg"
           printf '%s' "$DIST_PASSWORD" | hdiutil create -volname "kibaco-sync" -srcfolder stage \
@@ -116,4 +116,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          gh release create "$VERSION" out/* --title "kibaco 同期 $VERSION" --notes-file .github/dist/release-notes.md
+          gh release create "$VERSION" out/* --title "kibaco 同期 $VERSION" --notes-file .github/release-files/release-notes.md

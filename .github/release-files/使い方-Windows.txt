@@ -1,0 +1,10 @@
+kibaco 同期（Windows 版）
+
+1. kibaco-sync.exe を、消したり動かしたりしない場所に置いてください
+   （おすすめ: %LOCALAPPDATA%\Programs\kibaco-sync）
+2. kibaco-sync.exe をダブルクリックして起動します
+   「Windows によって PC が保護されました」と出たら「詳細情報」→「実行」
+3. 「kibaco にログイン」→「Google と連携」→ 保存先などを選んで「設定を保存」→「今すぐ同期」
+
+Microsoft Edge か Google Chrome が必要です（Windows には Edge が標準で入っています）。
+詳しくは https://github.com/szkta/kibaco-sync
