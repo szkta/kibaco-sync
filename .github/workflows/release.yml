@@ -17,6 +17,10 @@ on:
 permissions:
   contents: write
 
+env:
+  # Windows 機の既定の文字コード（cp1252）だと日本語の出力で止まるので UTF-8 にする
+  PYTHONUTF8: "1"
+
 jobs:
   windows:
     runs-on: windows-latest
