@@ -27,16 +27,36 @@ def save_state(ctx: BrowserContext) -> None:
     STATE_FILE.write_text(json.dumps(ctx.cookies(), ensure_ascii=False), encoding="utf-8")
 
 
+# PC に入っているブラウザを使う（ブラウザ本体は同梱しない）。Windows は Edge が標準、Mac は Chrome が多い
+BROWSER_CHANNELS = ["msedge", "chrome"]
+
+
+class BrowserNotFound(Exception):
+    """Edge も Chrome も見つからないとき。"""
+
+
+def _launch(p, headless: bool) -> BrowserContext:
+    last_error = None
+    for channel in BROWSER_CHANNELS:
+        try:
+            return p.chromium.launch_persistent_context(
+                str(PROFILE_DIR), channel=channel, headless=headless, accept_downloads=True)
+        except Exception as e:
+            last_error = e
+            # 「ブラウザが見つからない」以外のエラー（プロファイル使用中など）はそのまま伝える
+            msg = str(e)
+            if "is not found" not in msg and "Executable doesn't exist" not in msg \
+                    and "not installed" not in msg.lower():
+                raise
+    raise BrowserNotFound(
+        "Microsoft Edge か Google Chrome が見つかりません。どちらかをインストールしてください。") from last_error
+
+
 @contextmanager
 def open_context(headless: bool = True):
-    """専用プロファイルで Edge を起動し、保存済み Cookie を戻したコンテキストを返す。"""
+    """専用プロファイルでブラウザを起動し、保存済み Cookie を戻したコンテキストを返す。"""
     with sync_playwright() as p:
-        ctx = p.chromium.launch_persistent_context(
-            str(PROFILE_DIR),
-            channel="msedge",  # Windows 標準の Edge を使う（ブラウザの同梱は不要）
-            headless=headless,
-            accept_downloads=True,
-        )
+        ctx = _launch(p, headless)
         if STATE_FILE.exists():
             try:
                 ctx.add_cookies(json.loads(STATE_FILE.read_text(encoding="utf-8")))

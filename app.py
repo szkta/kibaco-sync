@@ -14,7 +14,10 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import config
-from paths import LOG_FILE, TOKEN_FILE, client_secret_path
+from paths import IS_MAC, LOG_FILE, TOKEN_FILE, client_secret_path, open_folder
+
+# ログ欄のフォント（OS ごとの標準的な日本語フォント）
+LOG_FONT = ("Hiragino Sans", 11) if IS_MAC else ("Yu Gothic UI", 9)
 
 INTERVALS = [  # (表示名, 分)
     ("30分ごと", 30), ("1時間ごと", 60), ("2時間ごと", 120), ("3時間ごと", 180),
@@ -96,7 +99,7 @@ class App:
 
         lg = ttk.LabelFrame(f, text="ログ", padding=4)
         lg.grid(row=4, column=0, sticky="ew", **pad)
-        self.log = tk.Text(lg, height=10, width=78, state="disabled", font=("Yu Gothic UI", 9))
+        self.log = tk.Text(lg, height=10, width=78, state="disabled", font=LOG_FONT)
         self.log.pack(side="left")
         sb = ttk.Scrollbar(lg, command=self.log.yview)
         sb.pack(side="right", fill="y")
@@ -202,7 +205,7 @@ class App:
     def on_login(self) -> None:
         def work():
             from kibaco import login_interactive
-            self.jobs.put(lambda: self.kibaco_status.configure(text="Edge でログインしてください…"))
+            self.jobs.put(lambda: self.kibaco_status.configure(text="開いたブラウザでログインしてください…"))
             user = login_interactive()
             text = f"ログイン中（{user}）" if user else "ログインできませんでした"
             self.jobs.put(lambda: self.kibaco_status.configure(text=text))
@@ -272,7 +275,7 @@ class App:
     def on_open_dir(self) -> None:
         d = Path(self.v_dir.get())
         d.mkdir(parents=True, exist_ok=True)
-        os.startfile(d)
+        open_folder(d)
 
 
 def _startup_trace(msg: str) -> None:
@@ -292,6 +295,13 @@ def main() -> None:
         from sync import log, run_sync
         log("---- 自動同期 ----")
         sys.exit(run_sync(config.load(), notify_errors=True))
+    if "--check" in sys.argv:
+        # ビルド後の動作確認用：必要な部品が読み込めて、同梱ファイルがあるかだけ調べる
+        import gcal, kibaco, scheduler, sync  # noqa: F401
+        from playwright.sync_api import sync_playwright  # noqa: F401
+        ok = client_secret_path().exists()
+        print("check ok" if ok else "client_secret.json がありません")
+        sys.exit(0 if ok else 1)
     if "--apply-settings" in sys.argv:
         # 保存済みの設定どおりに自動同期タスクを登録し直す（更新・移行用）
         from scheduler import register, unregister
@@ -306,6 +316,12 @@ def main() -> None:
         pass
     root = tk.Tk()
     App(root)
+    if IS_MAC and "/AppTranslocation/" in sys.executable:
+        # ダウンロードしたまま開くと一時的な場所から起動され、自動同期の登録先が毎回変わってしまう
+        messagebox.showwarning(
+            "アプリを移動してください",
+            "kibaco-sync を「アプリケーション」フォルダに移動してから開き直してください。\n"
+            "このままだと自動同期が正しく動きません。")
     root.mainloop()
 
 

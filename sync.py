@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from kibaco import BASE_URL, LoginRequired, ensure_login, get_json, open_context
-from paths import FILES_STATE, LOCK_FILE, LOG_FILE
+from paths import FILES_STATE, IS_MAC, IS_WINDOWS, LOCK_FILE, LOG_FILE, NO_WINDOW
 
 
 def log(msg: str) -> None:
@@ -177,7 +177,18 @@ def run_sync(cfg: dict, do_files: bool = True, do_cal: bool = True, notify_error
 
 
 def notify(title: str, msg: str) -> None:
-    """Windows のトースト通知を出す（失敗しても無視）。"""
+    """OS の通知を出す（失敗しても無視）。"""
+    if IS_MAC:
+        # AppleScript の文字列に入れるので " と \ を取り除く
+        clean = lambda s: s.replace("\\", "").replace('"', "")[:200]
+        script = f'display notification "{clean(msg)}" with title "{clean(title)}"'
+        try:
+            subprocess.run(["osascript", "-e", script], timeout=20, capture_output=True)
+        except Exception:
+            pass
+        return
+    if not IS_WINDOWS:
+        return
     text = f"{title}: {msg}".replace("'", "")[:200]
     # 未登録の AppId だと表示されないので PowerShell の AppId を借りる
     app_id = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
@@ -190,6 +201,6 @@ def notify(title: str, msg: str) -> None:
     )
     try:
         subprocess.run(["powershell", "-NoProfile", "-Command", ps], timeout=20, capture_output=True,
-                       creationflags=subprocess.CREATE_NO_WINDOW)
+                       creationflags=NO_WINDOW)
     except Exception:
         pass
