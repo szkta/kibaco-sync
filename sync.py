@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from kibaco import BASE_URL, LoginRequired, ensure_login, get_json, open_context
+from kibaco import LoginRequired, ensure_login, get_json, open_context
 from paths import FILES_STATE, IS_MAC, IS_WINDOWS, LOCK_FILE, LOG_FILE, NO_WINDOW
 
 
@@ -97,25 +97,6 @@ def sync_site_files(ctx, site_id: str, folder: Path, state: dict) -> int:
     return count
 
 
-def sync_assignment_files(ctx, assignments: list[dict], sites: dict, base: Path, state: dict) -> int:
-    """課題に添付された資料（課題文の PDF など）を保存する。"""
-    count = 0
-    for a in assignments:
-        for att in a.get("attachments") or []:
-            url = att.get("url") if isinstance(att, dict) else None
-            if not url:
-                continue
-            if url.startswith("/"):
-                url = BASE_URL + url
-            name = att.get("name") or unquote(urlparse(url).path.rsplit("/", 1)[-1])
-            dest = (site_dir(base, a["context"], sites[a["context"]]) / "_課題添付"
-                    / safe_name(a["title"]) / safe_name(name))
-            if download(ctx, url, dest, str(a.get("timeLastModified")), state):
-                log(f"  + {dest}")
-                count += 1
-    return count
-
-
 # ---------------- 実行 ----------------
 
 def _pid_alive(pid: int) -> bool:
@@ -178,15 +159,16 @@ def run_sync(cfg: dict, do_files: bool = True, do_cal: bool = True, notify_error
             log(f"対象の授業: {len(sites)} 件")
 
             all_assign = get_json(ctx, "/direct/assignment/my.json").get("assignment_collection", [])
-            assignments = [a for a in all_assign if a.get("context") in sites and not a.get("draft")
-                           and (a.get("dueTime") or {}).get("epochSecond")]
+            published = [a for a in all_assign if a.get("context") in sites and not a.get("draft")]
+            assignments = [a for a in published if (a.get("dueTime") or {}).get("epochSecond")]
 
             if do_files and cfg.get("enable_files", True):
                 total = 0
                 for sid, title in sites.items():
                     total += sync_site_files(ctx, sid, site_dir(base, sid, title), state)
                     FILES_STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
-                total += sync_assignment_files(ctx, assignments, sites, base, state)
+                import attachments
+                total += attachments.sync_assignments(ctx, published, sites, base, state)
                 FILES_STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
                 log(f"[資料] 新規・更新 {total} 件 → {base}")
 

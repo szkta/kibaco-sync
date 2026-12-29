@@ -50,8 +50,11 @@ def _link(page, test_id: str):
     return page.locator(f"""[id$='selectTable'] a[onclick*="'publishedId':'{number}'"]""")
 
 
-def answer(ctx, url: str, test_id: str) -> None:
-    """専用ウィンドウでテストの開始画面を開き、閉じられるまで待つ。「開始」は利用者が押す。"""
+def answer(ctx, url: str, test_id: str, on_tick=lambda: None) -> None:
+    """専用ウィンドウでテストの開始画面を開き、閉じられるまで待つ。「開始」は利用者が押す。
+
+    開いている間は、約 1 秒ごとに on_tick を呼ぶ。
+    """
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     page.goto(url, wait_until="domcontentloaded", timeout=60_000)
     link = _link(page, test_id)
@@ -62,5 +65,6 @@ def answer(ctx, url: str, test_id: str) -> None:
         LOCK_FILE.touch()  # 長いテストでもロックが古いとみなされないようにする
         try:
             ctx.pages[0].wait_for_timeout(1000)
+            on_tick()
         except Exception:
             pass  # ウィンドウが閉じられた

@@ -353,7 +353,7 @@ def main() -> None:
         sys.exit(code)
     if "--check" in sys.argv:
         # ビルド後の動作確認用：必要な部品が読み込めて、同梱ファイルがあるかだけ調べる
-        import gcal, kibaco, quiz, scheduler, submit, submit_window, sync, updates  # noqa: F401
+        import attachments, gcal, kibaco, quiz, scheduler, submit, submit_window, sync, updates  # noqa: F401
         from playwright.sync_api import sync_playwright  # noqa: F401
         ok = client_secret_path().exists()
         if not submit_window.enable_drop(tk.Tk()):

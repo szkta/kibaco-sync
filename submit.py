@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+import attachments
 import kibaco
 import quiz
 from paths import LOCK_FILE
-from sync import _acquire_lock, log, target_sites
+from sync import _acquire_lock, log, site_dir, target_sites
 
 MAX_FILES = 5  # kibaco 側の上限
 # このアプリから提出できる種類と、添付できるファイル数
@@ -121,7 +122,7 @@ def _session(progress, wait_sec: int = 300, headless: bool = True):
 
 # ---------------- 一覧 ----------------
 
-def _find_tool(ctx, site: str, tool_id: str = "sakai.assignment.grades") -> str:
+def find_tool(ctx, site: str, tool_id: str = "sakai.assignment.grades") -> str:
     for page in kibaco.get_json(ctx, f"/direct/site/{site}/pages.json"):
         for tool in page.get("tools") or []:
             if tool.get("toolId") == tool_id:
@@ -172,13 +173,13 @@ def fetch_items(ctx, cfg: dict) -> list[Item]:
     for item in items:
         if item.is_test:
             try:
-                item.tool = _find_tool(ctx, item.site, quiz.TOOL_ID)
+                item.tool = find_tool(ctx, item.site, quiz.TOOL_ID)
                 item.status = quiz.read_status(page, item.url, item.id, item.title.removeprefix("【テスト】"))
             except Exception as e:
                 log(f"テストの状態を読み取れませんでした（{item.course}）: {first_line(e)}")
             continue
         if item.site not in pages:
-            item.tool, rows = _find_tool(ctx, item.site), {}
+            item.tool, rows = find_tool(ctx, item.site), {}
             if item.tool:
                 try:
                     rows = _read_statuses(page, item)
@@ -386,7 +387,12 @@ def open_test(item: Item, cfg: dict, progress=lambda msg: None) -> list[Item]:
     """テストを専用ウィンドウで開き、閉じられたら最新の一覧を返す。"""
     with _session(progress, headless=False) as ctx:
         progress("開いたウィンドウで解答してください。終わったらウィンドウを閉じてください。")
-        quiz.answer(ctx, item.url, item.id)
+        files = None
+        if cfg.get("enable_files", True) and cfg.get("download_dir"):
+            files = attachments.TestFiles(ctx, site_dir(Path(cfg["download_dir"]), item.site, item.course)
+                                          / attachments.TEST_DIR
+                                          / attachments.folder_name(item.title.removeprefix("【テスト】")))
+        quiz.answer(ctx, item.url, item.id, files.scan if files else lambda: None)
     return list_items(cfg, progress)
 
 
