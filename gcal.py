@@ -67,7 +67,7 @@ def build_event(a: dict, site_title: str, cfg: dict) -> dict:
         lines.append(f"受付終了: {datetime.fromtimestamp(close['epochSecond'], JST):%Y/%m/%d %H:%M}")
     lines.append(site_url)
     return {
-        "summary": f"【課題】{a['title'].strip()}（{site_title}）",
+        "summary": f"【{'テスト' if a.get('isTest') else '課題'}】{a['title'].strip()}（{site_title}）",
         "description": "\n".join(lines),
         "start": {"dateTime": start.isoformat(), "timeZone": "Asia/Tokyo"},
         "end": {"dateTime": due.isoformat(), "timeZone": "Asia/Tokyo"},
@@ -92,8 +92,12 @@ def _same(old: dict, new: dict) -> bool:
     )
 
 
-def sync_assignments(assignments: list[dict], site_titles: dict[str, str], cfg: dict) -> str:
-    """課題一覧をカレンダーに反映する（追加・更新・消えた課題の削除）。"""
+def sync_assignments(assignments: list[dict], site_titles: dict[str, str], cfg: dict,
+                     keep_prefix: str | None = None) -> str:
+    """課題一覧をカレンダーに反映する（追加・更新・消えた課題の削除）。
+
+    keep_prefix で始まる ID の予定は、一覧になくても削除しない（一部を読めなかったとき用）。
+    """
     service = get_service()
     cal_id = get_calendar_id(service, cfg.get("calendar_name", "kibaco課題"))
 
@@ -127,7 +131,7 @@ def sync_assignments(assignments: list[dict], site_titles: dict[str, str], cfg: 
     # kibaco から消えた（取り下げられた）課題のうち、まだ締切前のものだけ削除する
     now = datetime.now(JST)
     for kid, e in existing.items():
-        if kid in seen:
+        if kid in seen or (keep_prefix and kid.startswith(keep_prefix)):
             continue
         if datetime.fromisoformat(e["end"]["dateTime"]) > now:
             service.events().delete(calendarId=cal_id, eventId=e["id"]).execute()

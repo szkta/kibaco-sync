@@ -2,10 +2,10 @@
 
 東京都立大学の e ラーニングシステム **kibaco**（Sakai）の
 
-- **課題の締切** → Google カレンダーの専用カレンダー「kibaco課題」
+- **課題とテスト/アンケートの締切** → Google カレンダーの専用カレンダー「kibaco課題」
 - **授業資料（リソース）** → 指定したフォルダの `<年度>/<授業名>/`
 
-を自動で同期する、Windows と Mac 用のアプリです。
+を自動で同期する、Windows と Mac 用のアプリです。アプリから課題のファイルを提出することもできます。
 
 > [!IMPORTANT]
 > 大学公式のツールではありません。利用は自己責任で、kibaco の利用規約に従ってください。
@@ -18,8 +18,26 @@
 - 資料は新規・更新分だけ取得。更新されたファイルは古い版を `名前 (旧yyyymmddHHMM).ext` として残してから上書き
 - 課題は締切の 30 分前〜締切の予定として登録（1 日前と 3 時間前に通知）。締切前に kibaco から消えた課題は予定も削除
 - kibaco のログインが切れると、自動で再ログインを試み、できなければ OS の通知でお知らせ
+- 新しい版が Releases に公開されると、設定画面と OS の通知（1 日 1 回確認、版ごとに 1 回だけ）でお知らせ
 
-提出済みかどうかは kibaco の API から取得できないため、カレンダーには反映されません。
+提出済みかどうかは kibaco の API から取得できないため、カレンダーには反映されません（提出画面では課題一覧から読み取って表示します）。
+
+### 課題の提出とテスト/アンケート
+
+「課題を提出…」に、受付中の課題とテスト/アンケートが締切順に並びます。自動で提出することはありません。
+
+**課題**
+
+- ファイル（最大 5 つ。ドラッグ＆ドロップ可）や本文を入れて提出できます
+- 提出前に授業名・課題名・締切・提出内容の確認画面が出ます。提出後は kibaco の課題一覧で「提出済」になったかを確かめて表示します
+- 再提出と、下書きがある課題は「kibaco で開く」から提出してください
+- 本文は文字だけです（太字や表などは使えません）
+- kibaco の画面が変わると使えなくなります。締切の直前は、kibaco から直接提出するほうが安全です
+
+**テスト/アンケート**
+
+- 「テストを開く…」で、ログイン済みの専用ウィンドウに開始画面を開きます。「テストを開始」を押すまでは始まりません
+- 解答は kibaco の画面でそのまま行い、終わったらウィンドウを閉じます。開いている間、自動同期は休みます
 
 ## 必要なもの
 
@@ -112,15 +130,22 @@ Mac 用のビルド手順は [.github/workflows/release.yml](.github/workflows/r
 |---|---|
 | `app.py` | 設定画面（tkinter）。`--sync` で画面なし同期、`--apply-settings` で自動同期を設定どおりに再登録、`--check` で起動確認 |
 | `sync.py` | 同期処理本体（資料ダウンロード・カレンダー呼び出し） |
+| `submit.py` / `submit_window.py` | 課題の提出（処理と画面） |
+| `quiz.py` | テスト/アンケートの一覧と、解答ウィンドウ |
+| `updates.py` / `version.py` | 新しい版の確認と、アプリの版 |
 | `kibaco.py` | Playwright（PC の Edge / Chrome）で kibaco にログインし、Sakai の `/direct` API を呼ぶ |
 | `gcal.py` | Google Calendar API |
 | `scheduler.py` | 自動同期の登録・解除（Windows：タスクスケジューラ「kibaco同期」、Mac：launchd） |
 | `paths.py` / `config.py` | 保存場所と設定の既定値 |
+| `tests/` | テスト（模擬サイトを使い、kibaco には接続しない）。`python -m unittest discover tests` |
 
-使っている kibaco の API: `/direct/session/current.json`、`/direct/user/current.json`、`/direct/site.json`、`/direct/assignment/my.json`、`/direct/content/site/<siteId>.json`
+使っている kibaco の API: `/direct/session/current.json`、`/direct/user/current.json`、`/direct/site.json`、`/direct/site/<siteId>/pages.json`、`/direct/assignment/my.json`、`/direct/content/site/<siteId>.json`、`/direct/sam_pub/context/<siteId>.json`
 
 ## 開発メモ
 
+- 課題を提出するための API はないので、`submit.py` は提出画面を操作する。ファイルを選ぶと `doAttachUpload` で送られて画面が読み込み直され、「提出」を押すと下書きに保存されて確認画面が出る。提出になるのは、確認画面の「提出」（`#post`）を押したとき。
+- 版は `version.py` にあり、`release` ワークフローが入力した版（`v1.2.0` の形）に書き換えてからビルドする。更新の確認はこの版と GitHub の最新の Release を比べるので、番号は必ず大きくすること。v1.1.0 以前には確認の機能がない。
+- Sakai は最後に開いた画面を覚えているので、課題一覧は `/portal/site/<siteId>/tool-reset/<toolId>` で開く。
 - ログインの入口は `https://kibaco.tmu.ac.jp/portal/login`。kibaco → 学認（gakuninshib.tmu.ac.jp）→ Microsoft Entra の順に進む。`kibaco-d.tmu.ac.jp` はダッシュボードという別のアプリで、そこでログインしても Sakai のセッションはできません。
 - kibaco 側のセッションは数時間〜2 日で切れるが、Microsoft 側のサインイン状態は長く残るので、自動再ログインではアカウント選択と「サインインの状態を維持」だけを自動で押す。
 - MSIX パッケージのアプリ（Claude デスクトップなど）から起動したプロセスが `%LOCALAPPDATA%` に新しいフォルダを作ると、書き込みがパッケージ専用の領域へ仮想化され、タスクスケジューラからは見えません。動作確認は Explorer から起動して行ってください。

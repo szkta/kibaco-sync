@@ -32,6 +32,7 @@ CONFIG_FILE = DATA_DIR / "config.json"
 FILES_STATE = DATA_DIR / "files_state.json"
 TOKEN_FILE = DATA_DIR / "google_token.json"
 CAL_STATE = DATA_DIR / "gcal_state.json"
+UPDATE_STATE = DATA_DIR / "update_state.json"  # 新しい版を最後に調べた時刻など
 LOG_FILE = DATA_DIR / "sync.log"
 LOCK_FILE = DATA_DIR / "sync.lock"
 

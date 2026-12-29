@@ -36,11 +36,15 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           DIST_PASSWORD: ${{ secrets.DIST_PASSWORD }}
         run: python .github/scripts/write_secret.py
+      - name: 版を書き込む
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python .github/scripts/write_version.py "$env:VERSION"
       - name: exe をビルドする
         run: >
           pyinstaller --noconfirm --onefile --windowed --name kibaco-sync
           --add-data "client_secret.json;."
-          --collect-all playwright --collect-data googleapiclient
+          --collect-all playwright --collect-data googleapiclient --collect-all tkinterdnd2
           --hidden-import google_auth_oauthlib.flow app.py
       - name: 起動できるか確かめる
         run: |
@@ -78,12 +82,16 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           DIST_PASSWORD: ${{ secrets.DIST_PASSWORD }}
         run: python .github/scripts/write_secret.py
+      - name: 版を書き込む
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python .github/scripts/write_version.py "$VERSION"
       - name: .app をビルドする
         run: >
           pyinstaller --noconfirm --windowed --name kibaco-sync
           --osx-bundle-identifier jp.ac.tmu.kibaco-sync
           --add-data "client_secret.json:."
-          --collect-all playwright --collect-data googleapiclient
+          --collect-all playwright --collect-data googleapiclient --collect-all tkinterdnd2
           --hidden-import google_auth_oauthlib.flow app.py
       - name: 起動できるか確かめる
         run: dist/kibaco-sync.app/Contents/MacOS/kibaco-sync --check

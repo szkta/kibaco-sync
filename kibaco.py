@@ -40,7 +40,9 @@ def _launch(p, headless: bool) -> BrowserContext:
     for channel in BROWSER_CHANNELS:
         try:
             return p.chromium.launch_persistent_context(
-                str(PROFILE_DIR), channel=channel, headless=headless, accept_downloads=True)
+                str(PROFILE_DIR), channel=channel, headless=headless, accept_downloads=True,
+                # 画面を出すときは、ウィンドウの大きさに合わせて表示する
+                no_viewport=not headless)
         except Exception as e:
             last_error = e
             # 「ブラウザが見つからない」以外のエラー（プロファイル使用中など）はそのまま伝える

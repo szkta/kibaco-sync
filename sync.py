@@ -118,9 +118,46 @@ def sync_assignment_files(ctx, assignments: list[dict], sites: dict, base: Path,
 
 # ---------------- 実行 ----------------
 
+def _pid_alive(pid: int) -> bool:
+    """その PID のプロセスが動いているか（分からないときは動いているとみなす）。"""
+    if IS_WINDOWS:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return ctypes.get_last_error() != 87  # 87 = その PID は存在しない
+        try:
+            return k32.WaitForSingleObject(handle, 0) != 0  # 0 = 終了済み
+        finally:
+            k32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass
+    return True
+
+
+def _lock_is_active() -> bool:
+    """ロックが有効か。途中で終了したアプリや 3 時間以上前のロックは残骸とみなす。"""
+    try:
+        if time.time() - LOCK_FILE.stat().st_mtime >= 3 * 3600:
+            return False
+        text = LOCK_FILE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return False
+    return not text.isdigit() or _pid_alive(int(text))
+
+
 def _acquire_lock() -> bool:
-    """二重起動を防ぐ（3 時間以上前のロックは異常終了の残骸とみなす）。"""
-    if LOCK_FILE.exists() and time.time() - LOCK_FILE.stat().st_mtime < 3 * 3600:
+    """二重起動を防ぐ。"""
+    if _lock_is_active():
         return False
     LOCK_FILE.write_text(str(os.getpid()), encoding="utf-8")
     return True
@@ -155,10 +192,13 @@ def run_sync(cfg: dict, do_files: bool = True, do_cal: bool = True, notify_error
 
             if do_cal and cfg.get("enable_calendar", True):
                 from gcal import sync_assignments
+                from quiz import ID_PREFIX, fetch_tests
+                tests, complete = fetch_tests(ctx, sites)
+                assignments = assignments + [t for t in tests if t["dueTime"]]
                 since = time.time() - cfg.get("past_days", 14) * 86400
                 recent = [a for a in assignments if a["dueTime"]["epochSecond"] >= since]
-                result = sync_assignments(recent, sites, cfg)
-                log(f"[カレンダー] 対象の課題 {len(recent)} 件（{result}）")
+                result = sync_assignments(recent, sites, cfg, None if complete else ID_PREFIX)
+                log(f"[カレンダー] 対象の課題・テスト {len(recent)} 件（{result}）")
         return 0
     except LoginRequired as e:
         log(f"要ログイン: {e}")
